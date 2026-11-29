@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<style>
+  body { background: #0B0F19; color: #F8FAFC; font-family: system-ui, sans-serif; padding: 12px; margin: 0; }
+  header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #1E293B; margin-bottom: 12px; }
+  button { background: #1E293B; color: #F8FAFC; border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+  button.primary { background: #3B82F6; border-color: #3B82F6; font-weight: 600; }
+  .card { background: #131A2A; border: 1px solid #1E293B; border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+  .empty { text-align: center; padding: 36px 12px; border: 1px dashed #334155; border-radius: 12px; color: #94A3B8; font-size: 12px; }
+  .bar { height: 6px; background: #090D16; border-radius: 99px; overflow: hidden; margin: 8px 0; }
+  .fill { height: 100%; background: #3B82F6; }
+  textarea { width: 100%; box-sizing: border-box; background: #0B0F19; color: #F8FAFC; border: 1px solid #334155; border-radius: 8px; padding: 8px; font-size: 12px; margin: 8px 0; }
+</style>
+</head>
+<body>
+  <header>
+    <strong>⚡ TokenBaton 側邊欄</strong>
+    <button class="primary" id="btnAdd">＋ 新增</button>
+  </header>
+  <div id="list"></div>
+  <div class="card" style="margin-top:14px;">
+    <strong style="font-size:13px;">📦 一鍵網頁交棒</strong>
+    <div style="margin-top:8px;display:flex;gap:6px;">
+      <button id="btnInjectExtract" style="flex:1">1. 注入摘要指令到本頁</button>
+    </div>
+    <textarea id="hoText" rows="4" placeholder="貼上 AI 輸出的摘要後，切到下一個 AI 分頁點下方按鈕..."></textarea>
+    <button class="primary" id="btnInjectHandoff" style="width:100%">2. 注入交棒包到目前分頁</button>
+  </div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>
