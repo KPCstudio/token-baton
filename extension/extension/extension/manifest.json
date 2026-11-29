@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "TokenBaton - AI 額度監控與一鍵交棒",
+  "version": "2.0.0",
+  "description": "監控 AI 額度並一鍵將進度注入下一個 AI 對話框",
+  "permissions": ["sidePanel", "storage", "activeTab", "scripting"],
+  "host_permissions": [
+    "https://claude.ai/*",
+    "https://chatgpt.com/*",
+    "https://gemini.google.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "開啟 TokenBaton 側邊欄" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "content_scripts": [
+    {
+      "matches": ["https://claude.ai/*", "https://chatgpt.com/*", "https://gemini.google.com/*"],
+      "js": ["content.js"]
+    }
+  ]
+}
