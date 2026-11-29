@@ -1,0 +1,8 @@
+token_baton_data.json
+handoff_history.json
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+.venv/
