@@ -35,6 +35,6 @@ Download the pre-built binary for your OS from the **[Releases Page](https://git
 ### Run from Source (Python 3.8+, Zero Dependencies)
 
 ```bash
-git clone [https://github.com/KPCstudio/token-baton.git](https://github.com/KPCstudio/token-baton.git)
+git clone https://github.com/KPCstudio/token-baton.git
 cd token-baton
 python token_baton.py
