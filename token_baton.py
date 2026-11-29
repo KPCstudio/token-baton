@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import webview
 
 APP_NAME = "TokenBaton"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.0"
 BRIDGE_PORT = 19527
 
 def get_data_dir():
@@ -74,7 +74,7 @@ class StateManager:
                     item["last_sync"] = now
                     matched = True
             if not matched and provider:
-                colors = {"claude": "#D97757", "chatgpt": "#10A37F", "gemini": "#3B82F6", "deepseek": "#4F46E5"}
+                colors = {"claude": "#38BDF8", "chatgpt": "#22D3EE", "gemini": "#60A5FA", "deepseek": "#818CF8"}
                 self.data["items"].append({
                     "id": str(uuid.uuid4())[:8],
                     "name": payload.get("name", provider.capitalize()),
@@ -170,68 +170,205 @@ HTML_UI = """<!DOCTYPE html>
 <meta charset="UTF-8">
 <style>
   :root {
-    --bg: #0B0F19; --card: #131A2A; --border: #1E293B; --text: #F8FAFC;
-    --muted: #94A3B8; --accent: #3B82F6; --accent-hover: #2563EB;
-    --danger: #EF4444; --warn: #F59E0B; --green: #10B981;
+    --bg: #030712;
+    --panel: rgba(7, 19, 36, 0.92);
+    --panel-hi: rgba(10, 29, 54, 0.96);
+    --neon: #38BDF8;
+    --neon-bright: #7DD3FC;
+    --neon-dim: rgba(56, 189, 248, 0.22);
+    --text: #E0F2FE;
+    --muted: #6495B8;
+    --danger: #FF3B6B;
+    --warn: #FBBF24;
+    --green: #00F5D4;
+    --mono: "Consolas", "Fira Code", "Microsoft JhengHei UI", monospace;
+    --hud-clip: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Microsoft JhengHei UI", "PingFang TC", system-ui, sans-serif; }
-  body { background: var(--bg); color: var(--text); padding: 14px; user-select: none; overflow-x: hidden; }
-  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
-  .bridge-badge { font-size: 11px; color: var(--green); background: rgba(16,185,129,0.12); padding: 2px 8px; border-radius: 99px; display: flex; align-items: center; gap: 5px; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: var(--mono); }
+  body {
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(rgba(56, 189, 248, 0.16) 1px, transparent 1px),
+      linear-gradient(180deg, rgba(2, 12, 27, 0.96) 0%, rgba(3, 7, 18, 1) 100%);
+    background-size: 8px 8px, 100% 100%;
+    color: var(--text);
+    padding: 12px;
+    user-select: none;
+    overflow-x: hidden;
+  }
+  .hud-frame {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.12), 0 0 14px rgba(14, 165, 233, 0.16);
+    clip-path: var(--hud-clip);
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+  }
+  .brand-wrap { display: flex; flex-direction: column; gap: 3px; }
+  .brand {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--neon-bright);
+    text-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+  }
+  .bridge-badge {
+    font-size: 10px;
+    color: var(--green);
+    letter-spacing: 0.8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 6px; height: 6px;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    transform: rotate(45deg);
+  }
   .header-actions { display: flex; gap: 6px; }
-  button { background: #1E293B; color: var(--text); border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer; transition: 0.15s; }
-  button:hover { background: #334155; }
-  button.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; }
-  button.primary:hover { background: var(--accent-hover); }
-  .empty-state { text-align: center; padding: 48px 20px; background: var(--card); border: 1px dashed #334155; border-radius: 14px; margin-top: 20px; }
-  .empty-state h3 { font-size: 15px; margin-bottom: 8px; }
-  .empty-state p { font-size: 12px; color: var(--muted); margin-bottom: 20px; line-height: 1.5; }
-  .big-add { padding: 10px 22px; font-size: 14px; border-radius: 10px; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; transition: 0.2s; }
-  .card.low { border-color: var(--danger); box-shadow: 0 0 12px rgba(239,68,68,0.15); }
-  .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  .card-title { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 14px; }
-  .badge { font-size: 10px; padding: 2px 6px; border-radius: 5px; background: #1E293B; color: var(--muted); text-transform: uppercase; }
-  .badge.live { background: rgba(16,185,129,0.15); color: var(--green); }
-  .bar-bg { height: 8px; background: #090D16; border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
-  .bar-fill { height: 100%; border-radius: 99px; transition: width 0.3s ease; }
-  .card-bottom { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
-  .meta { color: var(--muted); font-size: 11px; }
-  .controls { display: flex; gap: 5px; }
-  .icon-btn { padding: 3px 7px; font-size: 11px; background: transparent; border-color: transparent; color: var(--muted); }
-  .icon-btn:hover { background: #1E293B; color: var(--text); }
-  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  button {
+    background: rgba(8, 25, 48, 0.9);
+    color: var(--neon-bright);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    padding: 5px 9px;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  button:hover {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: var(--neon-bright);
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.35);
+  }
+  button.primary {
+    background: rgba(14, 165, 233, 0.28);
+    border-color: var(--neon);
+    color: #FFFFFF;
+    font-weight: 700;
+  }
+  button.primary:hover {
+    background: rgba(56, 189, 248, 0.45);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+  }
+  .empty-state {
+    text-align: center;
+    padding: 40px 16px;
+    margin-top: 12px;
+  }
+  .empty-state h3 { font-size: 13px; color: var(--neon-bright); letter-spacing: 1px; margin-bottom: 8px; }
+  .empty-state p { font-size: 11px; color: var(--muted); margin-bottom: 18px; line-height: 1.6; }
+  .big-add { padding: 9px 18px; font-size: 12px; letter-spacing: 1px; }
+
+  .card {
+    padding: 11px 12px;
+    margin-bottom: 10px;
+    background: var(--panel);
+  }
+  .card.top-drain {
+    background: var(--panel-hi);
+    border-color: var(--neon);
+    box-shadow: inset 0 0 22px rgba(56, 189, 248, 0.18), 0 0 14px rgba(56, 189, 248, 0.25);
+  }
+  .card.low {
+    border-color: var(--danger);
+    box-shadow: inset 0 0 20px rgba(255, 59, 107, 0.18), 0 0 14px rgba(255, 59, 107, 0.3);
+  }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .card-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.6px;
+  }
+  .tag {
+    font-size: 9px;
+    padding: 1px 6px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: var(--muted);
+    letter-spacing: 0.6px;
+  }
+  .tag.live {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(0, 245, 212, 0.08);
+  }
+  .tag.drain {
+    border-color: var(--warn);
+    color: var(--warn);
+    background: rgba(251, 191, 36, 0.1);
+  }
+  .dot-matrix-bar {
+    width: 100%;
+    height: 12px;
+    margin-bottom: 8px;
+    display: block;
+  }
+  .card-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+  }
+  .pct-num { font-size: 13px; font-weight: 700; color: var(--neon-bright); }
+  .meta { color: var(--muted); font-size: 10px; margin-left: 4px; }
+  .controls { display: flex; gap: 4px; }
+  .icon-btn { padding: 2px 6px; font-size: 10px; border-color: transparent; color: var(--muted); }
+  .icon-btn:hover { border-color: rgba(56, 189, 248, 0.4); color: var(--neon-bright); }
+
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(2, 6, 15, 0.82);
+    display: none; align-items: center; justify-content: center;
+    padding: 14px; z-index: 50;
+  }
   .modal-bg.open { display: flex; }
-  .modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; width: 100%; max-width: 360px; }
-  .modal h4 { margin-bottom: 12px; font-size: 14px; }
-  .field { margin-bottom: 10px; }
-  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-  .field input, .field select, .field textarea { width: 100%; background: var(--bg); border: 1px solid #334155; color: var(--text); border-radius: 8px; padding: 8px; font-size: 12px; outline: none; }
-  .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .modal { padding: 14px; width: 100%; max-width: 350px; background: #061224; }
+  .modal h4 { font-size: 12px; color: var(--neon-bright); letter-spacing: 1px; margin-bottom: 10px; }
+  .field { margin-bottom: 9px; }
+  .field label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select, .field textarea {
+    width: 100%; background: #020813; border: 1px solid rgba(56, 189, 248, 0.35);
+    color: var(--text); padding: 7px; font-size: 11px; outline: none;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--neon-bright); }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      ⚡ TokenBaton
-      <span class="bridge-badge" title="本機橋接埠 19527 已啟動，等待瀏覽器同步"><span class="dot"></span> 橋接就緒</span>
+  <header class="hud-frame">
+    <div class="brand-wrap">
+      <div class="brand">◈ TOKENBATON // HUD</div>
+      <div class="bridge-badge" title="本機橋接埠 19527 已啟動"><span class="dot"></span> LINK:19527 ONLINE</div>
     </div>
     <div class="header-actions">
-      <button id="btnTop" onclick="toggleTop()">📌 置頂</button>
-      <button class="primary" onclick="openAddModal()">＋</button>
+      <button id="btnTop" onclick="toggleTop()">PIN</button>
+      <button class="primary" onclick="openAddModal()">+ ADD</button>
     </div>
   </header>
 
   <div id="list"></div>
 
-  <!-- 新增視窗 -->
   <div id="addModal" class="modal-bg">
-    <div class="modal">
-      <h4>新增 AI 服務</h4>
+    <div class="modal hud-frame">
+      <h4>// ADD AI NODE</h4>
       <div class="field">
-        <label>快速範本</label>
+        <label>PRESET</label>
         <select id="presetSelect" onchange="applyPreset()">
           <option value="">-- 選擇 AI 服務 --</option>
           <option value="claude">Claude (Pro / Free)</option>
@@ -242,34 +379,33 @@ HTML_UI = """<!DOCTYPE html>
           <option value="custom">自訂服務</option>
         </select>
       </div>
-      <div class="field"><label>顯示名稱</label><input id="inName" placeholder="例如：Claude Pro"></div>
-      <div class="field"><label>網址（點擊卡片地球開啟）</label><input id="inUrl" placeholder="https://claude.ai"></div>
+      <div class="field"><label>LABEL</label><input id="inName" placeholder="例如：Claude Pro"></div>
+      <div class="field"><label>ENDPOINT URL</label><input id="inUrl" placeholder="https://claude.ai"></div>
       <div class="modal-footer">
-        <button onclick="closeModals()">取消</button>
-        <button class="primary" onclick="saveNewItem()">新增</button>
+        <button onclick="closeModals()">CANCEL</button>
+        <button class="primary" onclick="saveNewItem()">CONFIRM</button>
       </div>
     </div>
   </div>
 
-  <!-- 交棒視窗 -->
   <div id="handoffModal" class="modal-bg">
-    <div class="modal">
-      <h4>📦 任務交棒 (A → B)</h4>
+    <div class="modal hud-frame">
+      <h4>// TASK HANDOFF A → B</h4>
       <div class="field">
-        <label>交棒給哪個 AI？</label>
+        <label>TARGET NODE</label>
         <select id="hoTarget"></select>
       </div>
       <div class="field">
-        <label>步驟 1：複製摘要指令貼給目前 AI</label>
-        <button style="width:100%" onclick="copyExtract()">📋 複製摘要指令</button>
+        <label>STEP 1: 複製摘要指令貼給目前 AI</label>
+        <button style="width:100%" onclick="copyExtract()">COPY EXTRACT PROMPT</button>
       </div>
       <div class="field">
-        <label>步驟 2：貼上摘要，打包交給目標 AI</label>
+        <label>STEP 2: 貼上摘要並打包交接</label>
         <textarea id="hoContext" rows="5" placeholder="貼上剛剛 AI 輸出的進度摘要..."></textarea>
       </div>
       <div class="modal-footer">
-        <button onclick="closeModals()">關閉</button>
-        <button class="primary" onclick="copyAndOpen()">🚀 複製並開啟目標 AI</button>
+        <button onclick="closeModals()">CLOSE</button>
+        <button class="primary" onclick="copyAndOpen()">DISPATCH & OPEN</button>
       </div>
     </div>
   </div>
@@ -279,13 +415,31 @@ HTML_UI = """<!DOCTYPE html>
   let currentHoSource = null;
 
   const PRESETS = {
-    claude: { name: "Claude", provider: "claude", color: "#D97757", url: "https://claude.ai/settings/usage" },
-    chatgpt: { name: "ChatGPT", provider: "chatgpt", color: "#10A37F", url: "https://chatgpt.com/" },
-    gemini: { name: "Gemini", provider: "gemini", color: "#3B82F6", url: "https://gemini.google.com/" },
-    deepseek: { name: "DeepSeek", provider: "deepseek", color: "#4F46E5", url: "https://chat.deepseek.com/" },
-    minimax: { name: "MiniMax", provider: "minimax", color: "#EC4899", url: "https://platform.minimax.io/" },
+    claude: { name: "Claude", provider: "claude", color: "#38BDF8", url: "https://claude.ai/settings/usage" },
+    chatgpt: { name: "ChatGPT", provider: "chatgpt", color: "#22D3EE", url: "https://chatgpt.com/" },
+    gemini: { name: "Gemini", provider: "gemini", color: "#60A5FA", url: "https://gemini.google.com/" },
+    deepseek: { name: "DeepSeek", provider: "deepseek", color: "#818CF8", url: "https://chat.deepseek.com/" },
+    minimax: { name: "MiniMax", provider: "minimax", color: "#38BDF8", url: "https://platform.minimax.io/" },
     custom: { name: "My AI", provider: "custom", color: "#38BDF8", url: "" }
   };
+
+  function renderDotBar(pct, hexColor) {
+    const uid = "m_" + Math.random().toString(36).slice(2, 8);
+    const fillCol = pct <= 20 ? "#FF3B6B" : (pct <= 40 ? "#FBBF24" : (hexColor || "#38BDF8"));
+    return `
+      <svg class="dot-matrix-bar" viewBox="0 0 300 12" preserveAspectRatio="none">
+        <defs>
+          <pattern id="bg_${uid}" width="6" height="4" patternUnits="userSpaceOnUse">
+            <rect x="0" y="0" width="4" height="3" fill="#0A192F" />
+          </pattern>
+          <pattern id="fg_${uid}" width="6" height="4" patternUnits="userSpaceOnUse">
+            <rect x="0" y="0" width="4" height="3" fill="${fillCol}" />
+          </pattern>
+        </defs>
+        <rect x="0" y="0" width="300" height="12" fill="url(#bg_${uid})" />
+        <rect x="0" y="0" width="${pct * 3}" height="12" fill="url(#fg_${uid})" />
+      </svg>`;
+  }
 
   async function syncUI() {
     if (!window.pywebview) return;
@@ -299,39 +453,48 @@ HTML_UI = """<!DOCTYPE html>
     const el = document.getElementById("list");
     if (items.length === 0) {
       el.innerHTML = `
-        <div class="empty-state">
-          <h3>尚未新增任何 AI 監控</h3>
-          <p>點擊下方按鈕手動新增，或安裝瀏覽器腳本後<br>打開 Claude / ChatGPT / Gemini 即可自動同步。</p>
-          <button class="primary big-add" onclick="openAddModal()">＋ 新增 AI 服務</button>
+        <div class="empty-state hud-frame">
+          <h3>[ NO ACTIVE AI NODES ]</h3>
+          <p>點擊下方按鈕新增監控節點，或開啟瀏覽器分頁<br>透過擴充功能自動同步額度。</p>
+          <button class="primary big-add" onclick="openAddModal()">+ ADD AI NODE</button>
         </div>`;
       return;
     }
+
+    // 找出剩餘最低者（若有多個且都在消耗中，標示最高消耗）
+    let lowestId = null;
+    if (items.length > 1) {
+      const sorted = [...items].sort((a, b) => a.remaining - b.remaining);
+      if (sorted[0].remaining < 100) lowestId = sorted[0].id;
+    }
+
     const now = Date.now() / 1000;
     el.innerHTML = items.map(it => {
       const pct = Math.round(it.remaining);
       const isLive = it.last_sync && (now - it.last_sync < 120);
-      const barColor = pct <= 20 ? "var(--danger)" : (pct <= 40 ? "var(--warn)" : (it.color || "#3B82F6"));
+      const isTopDrain = it.id === lowestId;
       return `
-        <div class="card ${pct <= 20 ? 'low' : ''}">
+        <div class="card hud-frame ${pct <= 20 ? 'low' : ''} ${isTopDrain ? 'top-drain' : ''}">
           <div class="card-top">
             <div class="card-title">
-              <span style="width:9px;height:9px;border-radius:50%;background:${it.color || '#38BDF8'}"></span>
+              <span style="width:7px;height:7px;background:${it.color || '#38BDF8'};transform:rotate(45deg);display:inline-block;"></span>
               ${it.name}
-              <span class="badge ${isLive ? 'live' : ''}">${isLive ? '● 網頁同步中' : '手動'}</span>
+              <span class="tag ${isLive ? 'live' : ''}">${isLive ? 'SYNC LIVE' : 'MANUAL'}</span>
+              ${isTopDrain ? '<span class="tag drain">MAX DRAIN</span>' : ''}
             </div>
             <div>
-              ${it.url ? `<button class="icon-btn" onclick="openUrl('${it.url}')">🌐</button>` : ''}
-              <button class="icon-btn" onclick="resetItem('${it.id}')">↺</button>
-              <button class="icon-btn" onclick="delItem('${it.id}')">✕</button>
+              ${it.url ? `<button class="icon-btn" onclick="openUrl('${it.url}')">WEB</button>` : ''}
+              <button class="icon-btn" onclick="resetItem('${it.id}')">RST</button>
+              <button class="icon-btn" onclick="delItem('${it.id}')">DEL</button>
             </div>
           </div>
-          <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${barColor}"></div></div>
+          ${renderDotBar(pct, it.color)}
           <div class="card-bottom">
-            <div><strong>剩餘 ${pct}%</strong> <span class="meta">${it.reset_text || ''}</span></div>
+            <div><span class="pct-num">${pct}%</span> <span class="meta">${it.reset_text || ''}</span></div>
             <div class="controls">
               <button onclick="adj('${it.id}', -5)">-5</button>
               <button onclick="adj('${it.id}', 5)">+5</button>
-              <button class="primary" onclick="openHandoff('${it.id}')">📦 交棒</button>
+              <button class="primary" onclick="openHandoff('${it.id}')">HANDOFF</button>
             </div>
           </div>
         </div>`;
@@ -396,7 +559,7 @@ HTML_UI = """<!DOCTYPE html>
     const targets = items.filter(x => x.id !== sourceId);
     const sel = document.getElementById("hoTarget");
     sel.innerHTML = (targets.length ? targets : [currentHoSource])
-      .map(t => `<option value="${t.id}">${t.name} (剩餘 ${Math.round(t.remaining)}%)</option>`).join("");
+      .map(t => `<option value="${t.id}">${t.name} (${Math.round(t.remaining)}%)</option>`).join("");
     document.getElementById("handoffModal").classList.add("open");
   }
 
@@ -432,10 +595,10 @@ if __name__ == "__main__":
         f"{APP_NAME} v{APP_VERSION}",
         html=HTML_UI,
         js_api=api,
-        width=400,
-        height=620,
+        width=410,
+        height=640,
         on_top=state.data.get("topmost", True),
-        background_color="#0B0F19"
+        background_color="#030712"
     )
     api.window = window
     webview.start()
