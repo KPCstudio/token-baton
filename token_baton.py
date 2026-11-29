@@ -579,10 +579,18 @@ HTML_UI = """<!DOCTYPE html>
     closeModals();
   }
 
-  window.addEventListener("pywebviewready", () => {
+// 立即先畫一次畫面，避免等待事件卡住
+render();
+
+function bootSync() {
+  if (window.pywebview && window.pywebview.api) {
     syncUI();
-    setInterval(syncUI, 3000);
-  });
+    setInterval(syncUI, 2000);
+  } else {
+    setTimeout(bootSync, 200);
+  }
+}
+bootSync();
 </script>
 </body>
 </html>
