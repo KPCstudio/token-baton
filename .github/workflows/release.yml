@@ -1,4 +1,16 @@
-build-windows:
+name: Build & Release TokenBaton v2
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -11,7 +23,6 @@ build-windows:
           size = 256
           img = Image.new("RGBA", (size, size), (3, 7, 18, 255))
           d = ImageDraw.Draw(img)
-          # 外框青藍霓虹光圈與菱形核心（接力棒/能量節點意象）
           d.ellipse([16, 16, size-16, size-16], outline=(56, 189, 248, 255), width=10)
           d.ellipse([44, 44, size-44, size-44], outline=(0, 245, 212, 180), width=4)
           cx, cy = size // 2, size // 2
@@ -22,3 +33,54 @@ build-windows:
       - run: pyinstaller --onefile --noconsole --icon=icon.ico --name "TokenBaton-Windows" token_baton.py
       - uses: actions/upload-artifact@v4
         with: { name: windows-build, path: dist/TokenBaton-Windows.exe }
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install pyinstaller pywebview
+      - run: |
+          pyinstaller --windowed --name "TokenBaton" token_baton.py
+          ditto -c -k --sequesterRsrc --keepParent "dist/TokenBaton.app" "dist/TokenBaton-macOS.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: macos-build, path: dist/TokenBaton-macOS.zip }
+
+  build-ubuntu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 binutils
+          /usr/bin/python3 -m venv --system-site-packages .venv
+          .venv/bin/pip install --upgrade pip pyinstaller pywebview
+          .venv/bin/pyinstaller --onefile --noconsole --name "TokenBaton" token_baton.py
+          tar -czvf dist/TokenBaton-Ubuntu.tar.gz -C dist TokenBaton
+      - uses: actions/upload-artifact@v4
+        with: { name: ubuntu-build, path: dist/TokenBaton-Ubuntu.tar.gz }
+
+  package-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: zip -r TokenBaton-Extension.zip extension/
+      - uses: actions/upload-artifact@v4
+        with: { name: extension-build, path: TokenBaton-Extension.zip }
+
+  release:
+    needs: [build-windows, build-macos, build-ubuntu, package-extension]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: release-files, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-files/TokenBaton-Windows.exe
+            release-files/TokenBaton-macOS.zip
+            release-files/TokenBaton-Ubuntu.tar.gz
+            release-files/TokenBaton-Extension.zip
